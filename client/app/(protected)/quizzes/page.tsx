@@ -18,6 +18,7 @@ import PageHeader from "@/components/ui/PageHeader";
 import Pagination from "@/components/ui/Pagination";
 import { SkeletonRows } from "@/components/ui/Skeleton";
 import { gradeFor, percentageOf, PASS_PERCENT } from "@/lib/grades";
+import { fetchAllPages } from "@/lib/fetchAllPages";
 import useKeyShortcut from "@/hooks/useKeyShortcut";
 import { exportPDF, type ExportColumn } from "@/lib/exportUtils";
 import type { Quiz, StudentPerformance } from "@/types";
@@ -57,12 +58,14 @@ export default function QuizzesPage() {
   const studentsQuery = useQuery({
     queryKey: ["students", selectedClass, selectedSubject],
     queryFn: () =>
-      studentService.getStudents({
-        class: selectedClass as string,
-        quizSubject: selectedSubject as string,
-        page: 1,
-        limit: 1000,
-      }),
+      fetchAllPages((page) =>
+        studentService.getStudents({
+          class: selectedClass as string,
+          quizSubject: selectedSubject as string,
+          page,
+          limit: 100,
+        })
+      ),
     enabled: selectionReady,
     staleTime: 60 * 1000,
   });
@@ -70,17 +73,19 @@ export default function QuizzesPage() {
   const quizzesQuery = useQuery({
     queryKey: ["quizzes", selectedClass, selectedSubject],
     queryFn: () =>
-      quizService.getQuizzes({
-        class: selectedClass as string,
-        subject: selectedSubject as string,
-        page: 1,
-        limit: 1000,
-      }),
+      fetchAllPages((page) =>
+        quizService.getQuizzes({
+          class: selectedClass as string,
+          subject: selectedSubject as string,
+          page,
+          limit: 100,
+        })
+      ),
     enabled: selectionReady,
     staleTime: 60 * 1000,
   });
 
-  const students = useMemo(() => studentsQuery.data?.data ?? [], [studentsQuery.data]);
+  const students = useMemo(() => studentsQuery.data ?? [], [studentsQuery.data]);
 
   const visibleStudents = students.slice((gridPage - 1) * GRID_PAGE_SIZE, gridPage * GRID_PAGE_SIZE);
   const gridPagination = {
@@ -91,7 +96,7 @@ export default function QuizzesPage() {
   };
 
   const quizColumns = useMemo(() => {
-    const quizzesData = quizzesQuery.data?.data ?? [];
+    const quizzesData = quizzesQuery.data ?? [];
     const byName = new Map<string, Quiz[]>();
     quizzesData.forEach((q) => {
       const arr = byName.get(q.quizName) ?? [];
@@ -109,7 +114,7 @@ export default function QuizzesPage() {
 
   const quizFor = useCallback(
     (studentId: string, quizName: string): Quiz | undefined =>
-      (quizzesQuery.data?.data ?? []).find((q) => q.studentId === studentId && q.quizName === quizName),
+      (quizzesQuery.data ?? []).find((q) => q.studentId === studentId && q.quizName === quizName),
     [quizzesQuery.data]
   );
 
@@ -155,7 +160,7 @@ export default function QuizzesPage() {
   // Exports ALL records for the selected subject + class (every student × every quiz column),
   // not just the current grid page.
   const exportPDFAll = useCallback(async (): Promise<void> => {
-    const studentsData = studentsQuery.data?.data ?? [];
+    const studentsData = studentsQuery.data ?? [];
     if (!selectionReady || studentsData.length === 0) return;
     setExporting(true);
     try {
